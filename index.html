@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BudgetWala — Full Phone Finder</title>
+<style>
+  :root{
+    --accent:#ff6600;
+    --dark:#0d1117;
+    --muted:#666;
+    --card-bg:#fff;
+    --page-bg:#f6f7f9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;background:var(--page-bg);color:#111}
+
+  /* TOP BAR (small) */
+  .topbar{
+    background:var(--dark);
+    color:#fff;
+    padding:6px 18px;
+    font-size:13px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right:0;
+    z-index: 1100;
+  }
+  .topbar a{color:#87c9ff;text-decoration:none;margin-left:12px;font-weight:600}
+
+  /* HEADER ROW (logo + search + header-ad) */
+  .header-row{
+    display:flex;
+    gap:16px;
+    align-items:center;
+    padding:12px 20px;
+    background:linear-gradient(90deg,#081124,#0d1220);
+    color:#fff;
+    position: fixed;
+    left:0;
+    right:0;
+    top: 36px; /* below topbar */
+    z-index: 1090;
+  }
+  .logo{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700}
+  .logo .tag{background:var(--accent);color:#fff;padding:6px 8px;border-radius:4px;font-weight:800}
+
+  .search{flex:1;display:flex;gap:8px;align-items:center}
+  .search input[type="text"]{width:100%;padding:10px 12px;border-radius:8px;border:none;outline:none;font-size:15px}
+  .search select{padding:9px;border-radius:8px;border:none;font-size:14px}
+  .search button{padding:9px 12px;background:var(--accent);border:none;color:#fff;font-weight:700;border-radius:8px;cursor:pointer}
+
+  .header-ad{background:#fff;color:#222;padding:8px 12px;border-radius:8px;font-size:13px}
+
+  /* BUDGET NAV (fixed under header-row) */
+  nav{
+    position: fixed;
+    top: 36px + 68px; /* placeholder, but we'll set exact via CSS numeric below */
+  }
+
+  /* we'll override properly below */
+  .budget-nav{
+    position: fixed;
+    top: 36px; /* fallback */
+  }
+
+  /* Actual sizing for fixed positions */
+  /* topbar height ~36px, header-row height ~72px, total = 108px -> nav top = 108px */
+  .topbar{height:36px}
+  .header-row{height:72px}
+  .budget-nav{position:fixed;top:108px;left:0;right:0;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.08);z-index:1080}
+
+  .budget-nav .mega{
+    display:flex;
+    gap:8px;
+    padding:10px 18px;
+    overflow-x:auto;
+    white-space:nowrap;
+    align-items:center;
+  }
+  .budget-nav a{display:inline-block;padding:8px 12px;color:#222;text-decoration:none;font-weight:700;border-radius:8px}
+  .budget-nav a:hover{background:#f5f5f7;color:var(--accent)}
+
+  /* spacer to push content under fixed header+nav */
+  .spacer{height:160px} /* adjust so content not hidden behind fixed header/nav */
+
+  .container{max-width:1200px;margin:18px auto;padding:0 16px}
+
+  .section-title{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px}
+  .section-title h2{margin:0;font-size:20px}
+  .section-title p{margin:0;color:var(--muted);font-size:14px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+
+  .card{background:var(--card-bg);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(20,20,20,0.06);display:flex;gap:12px;align-items:flex-start}
+  .thumb{width:120px;flex-shrink:0;border-radius:8px;overflow:hidden;background:#eee}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+
+  .card-body{flex:1}
+  .card-body h3{margin:0 0 6px 0;font-size:16px}
+  .price{font-weight:800;color:var(--accent);margin-bottom:6px}
+  .specs{font-size:13px;color:#444;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .specs span{background:#f2f4f7;padding:6px 8px;border-radius:6px;font-weight:700;color:#333}
+  .spec-list{font-size:13px;color:#333;margin-bottom:8px;line-height:1.3}
+  .actions{display:flex;gap:8px;align-items:center}
+  .btn{padding:8px 10px;border-radius:8px;border:none;cursor:pointer;font-weight:700}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-outline{background:transparent;border:2px solid #eee;color:#333}
+  .small{font-size:12px;color:var(--muted)}
+
+  @media(max-width:640px){
+    .thumb{width:95px}
+    .search input{font-size:14px}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  }
+
+</style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div>Largest Gadget Discovery in India</div>
+    <div>
+      <a href="#">LATEST</a>
+      <a href="#">OFFERS</a>
+      <a href="#">REVIEWS</a>
+    </div>
+  </div>
+
+  <!-- HEADER ROW (fixed under topbar) -->
+  <div class="header-row">
+    <div class="logo"><div class="tag">Budget</div><div>Wala</div></div>
+
+    <div class="search">
+      <input id="searchInput" type="text" placeholder="Search phones, brands, specs (e.g. Redmi, 8GB, 5000mAh)">
+      <select id="catSelect"><option value="all">All</option><option value="mobiles">Mobiles</option><option value="tablets">Tablets</option></select>
+      <button onclick="performSearch()">Search</button>
+    </div>
+
+    <div class="header-ad">Sponsored: Samsung Galaxy Z Fold7<br><small style="color:#666">Ad</small></div>
+  </div>
+
+  <!-- BUDGET NAV (fixed under header-row) -->
+  <div class="budget-nav" role="navigation" aria-label="Budget categories">
+    <div class="mega">
+      <a href="#b10">Top Phones under ₹10,000</a>
+      <a href="#b20">Top Phones under ₹20,000</a>
+      <a href="#b30">Top Phones under ₹30,000</a>
+      <a href="#b40">Top Phones under ₹40,000</a>
+      <a href="#b50">Top Phones under ₹50,000</a>
+      <a href="#b60">Top Phones under ₹60,000</a>
+      <a href="#b70">Top Phones under ₹70,000</a>
+      <a href="#b80">Top Phones under ₹80,000</a>
+      <a href="#b90">Top Phones under ₹90,000</a>
+      <a href="#b100">Top Phones under ₹1,00,000</a>
+    </div>
+  </div>
+
+  <!-- Spacer so content not hidden by fixed header/nav -->
+  <div class="spacer"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="container">
+
+    <!-- ========== UNDER 10k ========== -->
+    <section id="b10">
+      <div class="section-title"><h2>Top Phones under ₹10,000</h2><p>Affordable picks: solid battery, decent cameras, everyday use.</p></div>
+      <div class="grid">
+
+        <!-- Card: Redmi 13C -->
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/xiaomi/xiaomi-redmi-13c-1.jpg" alt="Redmi 13C"></div>
+          <div class="card-body">
+            <h3>Xiaomi Redmi 13C</h3>
+            <div class="price">₹9,499</div>
+            <div class="spec-list">
+              <strong>Processor:</strong> Unisoc T606 / Octa-core<br>
+              <strong>Display:</strong> 6.74" IPS LCD, 90Hz<br>
+              <strong>RAM / Storage:</strong> 4GB / 64GB (expandable)<br>
+              <strong>Camera:</strong> 50MP primary<br>
+              <strong>Battery:</strong> 5000mAh
+            </div>
+            <div class="specs"><span>4GB</span><span>64GB</span><span>50MP</span><span>5000mAh</span></div>
+            <div class="actions">
+              <a href="https://fktr.in/4U1s7vw" class="btn btn-primary" target="_blank">Buy Now</a>
+              <button class="btn btn-outline" onclick="viewDetails('Xiaomi Redmi 13C','Unisoc T606','6.74\" IPS 90Hz','4/64','50MP','5000mAh')">Details</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card: realme Narzo N53 -->
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/realme/realme-narzo-n53-1.jpg" alt="realme Narzo N53"></div>
+          <div class="card-body">
+            <h3>realme Narzo N53</h3>
+            <div class="price">₹8,999</div>
+            <div class="spec-list">
+              <strong>Processor:</strong> Unisoc T616<br>
+              <strong>Display:</strong> 6.72" IPS, 90Hz<br>
+              <strong>RAM / Storage:</strong> 4GB / 64GB<br>
+              <strong>Camera:</strong> 50MP main<br>
+              <strong>Battery:</strong> 6000mAh
+            </div>
+            <div class="specs"><span>4GB</span><span>64GB</span><span>50MP</span><span>6000mAh</span></div>
+            <div class="actions"> <a href="https://dl.flipkart.com/s/xicWfLNNNN" class="btn btn-primary" target="_blank">Buy Now</a> <button><button class="btn btn-outline" onclick="viewDetails('realme Narzo N53','Unisoc T616','6.72\" 90Hz','4/64','50MP','6000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <!-- Card: POCO C55 -->
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/poco/poco-c55-1.jpg" alt="POCO C55"></div>
+          <div class="card-body">
+            <h3>POCO C55</h3>
+            <div class="price">₹7,499</div>
+            <div class="spec-list">
+              <strong>Processor:</strong> Unisoc T616<br>
+              <strong>Display:</strong> 6.71" HD+<br>
+              <strong>RAM / Storage:</strong> 3GB / 64GB<br>
+              <strong>Camera:</strong> 50MP main<br>
+              <strong>Battery:</strong> 5000mAh
+            </div>
+            <div class="specs"><span>3GB</span><span>64GB</span><span>50MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('poco_c55')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('POCO C55','Unisoc T616','6.71\" HD+','3/64','50MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <!-- Card: iQOO Z7 Lite -->
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/vivo/vivo-iqoo-z7-lite-1.jpg" alt="iQOO Z7 Lite"></div>
+          <div class="card-body">
+            <h3>iQOO Z7 Lite</h3>
+            <div class="price">₹9,999</div>
+            <div class="spec-list">
+              <strong>Processor:</strong> MediaTek Helio G99<br>
+              <strong>Display:</strong> 6.72" 120Hz IPS<br>
+              <strong>RAM / Storage:</strong> 6GB / 128GB<br>
+              <strong>Camera:</strong> 64MP main<br>
+              <strong>Battery:</strong> 5000mAh, 44W
+            </div>
+            <div class="specs"><span>6GB</span><span>128GB</span><span>64MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('iqoo_z7l')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('iQOO Z7 Lite','Helio G99','6.72\" 120Hz','6/128','64MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <!-- Card: Samsung Galaxy M04 -->
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-m04-1.jpg" alt="Samsung Galaxy M04"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy M04</h3>
+            <div class="price">₹7,499</div>
+            <div class="spec-list">
+              <strong>Processor:</strong> MediaTek Helio P35<br>
+              <strong>Display:</strong> 6.5" HD+<br>
+              <strong>RAM / Storage:</strong> 4GB / 64GB<br>
+              <strong>Camera:</strong> 13MP main<br>
+              <strong>Battery:</strong> 5000mAh
+            </div>
+            <div class="specs"><span>4GB</span><span>64GB</span><span>13MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('samsung_m04')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy M04','Helio P35','6.5\" HD+','4/64','13MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+      <div class="small" style="margin-top:10px">Note: Prices & specs are representative; check retailer pages for exact variants & offers.</div>
+    </section>
+
+    <!-- ========== UNDER 20k ========== -->
+    <section id="b20">
+      <div class="section-title"><h2>Top Phones under ₹20,000</h2><p>Value-for-money mid-range performers.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/realme/realme-11x-5g-1.jpg" alt="realme Narzo 70"></div>
+          <div class="card-body">
+            <h3>realme Narzo 70</h3>
+            <div class="price">₹14,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Dimensity 7050<br><strong>Display:</strong> 6.72" 120Hz AMOLED<br><strong>RAM/Storage:</strong> 6/128GB<br><strong>Camera:</strong> 64MP main<br><strong>Battery:</strong> 5000mAh, 67W</div>
+            <div class="specs"><span>6GB</span><span>128GB</span><span>64MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('narzo70')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('realme Narzo 70','Dimensity 7050','6.72\" 120Hz','6/128','64MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-m14-1.jpg" alt="Samsung M14"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy M14</h3>
+            <div class="price">₹13,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Exynos 1330<br><strong>Display:</strong> 6.6" PLS LCD 90Hz<br><strong>RAM/Storage:</strong> 6/128GB<br><strong>Camera:</strong> 50MP main<br><strong>Battery:</strong> 6000mAh</div>
+            <div class="specs"><span>6GB</span><span>128GB</span><span>50MP</span><span>6000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('samsung_m14')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy M14','Exynos 1330','6.6\" 90Hz','6/128','50MP','6000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/poco/poco-x6-neo-1.jpg" alt="POCO X6 Neo"></div>
+          <div class="card-body">
+            <h3>POCO X6 Neo</h3>
+            <div class="price">₹16,499</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 695<br><strong>Display:</strong> 6.67" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 64MP main<br><strong>Battery:</strong> 5000mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>64MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('poco_x6neo')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('POCO X6 Neo','Snapdragon 695','6.67\" 120Hz','8/128','64MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/iqoo/iqoo-z8x-1.jpg" alt="iQOO Z8x"></div>
+          <div class="card-body">
+            <h3>iQOO Z8x</h3>
+            <div class="price">₹17,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 6 Gen 1<br><strong>Display:</strong> 6.72" 120Hz IPS<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 64MP main<br><strong>Battery:</strong> 6000mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>64MP</span><span>6000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('iqoo_z8x')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('iQOO Z8x','Snapdragon 6 Gen 1','6.72\" 120Hz','8/128','64MP','6000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/vivo/vivo-y35-1.jpg" alt="Vivo Y35"></div>
+          <div class="card-body">
+            <h3>Vivo Y35</h3>
+            <div class="price">₹12,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 680<br><strong>Display:</strong> 6.58" IPS 90Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 50MP main<br><strong>Battery:</strong> 5000mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>50MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('vivo_y35')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Vivo Y35','Snapdragon 680','6.58\" 90Hz','8/128','50MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 30k ========== -->
+    <section id="b30">
+      <div class="section-title"><h2>Top Phones under ₹30,000</h2><p>Great performance & camera balance.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/bigpic/oneplus-nord-ce3.jpg" alt="OnePlus Nord CE 3"></div>
+          <div class="card-body">
+            <h3>OnePlus Nord CE 3</h3>
+            <div class="price">₹24,999</div>
+            <div class="spec-list"><strong>SoC:</strong> MediaTek Dimensity 9000 Lite<br><strong>Display:</strong> 6.7" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 50MP main<br><strong>Battery:</strong> 5000mAh, 80W</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>50MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('oneplus_nord_ce3')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('OnePlus Nord CE 3','Dimensity 9000 Lite','6.7\" AMOLED','8/128','50MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/google/google-pixel-6a-1.jpg" alt="Pixel 6a"></div>
+          <div class="card-body">
+            <h3>Google Pixel 6a</h3>
+            <div class="price">₹29,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Google Tensor<br><strong>Display:</strong> 6.1" OLED 60Hz<br><strong>RAM/Storage:</strong> 6/128GB<br><strong>Camera:</strong> 12.2MP main (clean processing)<br><strong>Battery:</strong> 4410mAh</div>
+            <div class="specs"><span>6GB</span><span>128GB</span><span>12.2MP</span><span>4410mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('pixel6a')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Google Pixel 6a','Google Tensor','6.1\" OLED','6/128','12.2MP','4410mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/iqoo/iqoo-neo7-1.jpg" alt="iQOO Neo 7"></div>
+          <div class="card-body">
+            <h3>iQOO Neo 7</h3>
+            <div class="price">₹26,999</div>
+            <div class="spec-list"><strong>SoC:</strong> MediaTek Dimensity 8200<br><strong>Display:</strong> 6.78" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 64MP main<br><strong>Battery:</strong> 5500mAh, 120W</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>64MP</span><span>5500mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('iqoo_neo7')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('iQOO Neo 7','Dimensity 8200','6.78\" AMOLED','8/128','64MP','5500mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 40k ========== -->
+    <section id="b40">
+      <div class="section-title"><h2>Top Phones under ₹40,000</h2><p>Flagship features without flagship price.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-a54-1.jpg" alt="Samsung A54"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy A54</h3>
+            <div class="price">₹33,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Exynos 1380<br><strong>Display:</strong> 6.4" Super AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 50MP main with OIS<br><strong>Battery:</strong> 5000mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>50MP OIS</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('samsung_a54')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy A54','Exynos 1380','6.4\" AMOLED','8/128','50MP OIS','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/oneplus/oneplus-11r-1.jpg" alt="OnePlus 11R"></div>
+          <div class="card-body">
+            <h3>OnePlus 11R</h3>
+            <div class="price">₹37,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 8+ Gen 1<br><strong>Display:</strong> 6.7" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 50MP main<br><strong>Battery:</strong> 5000mAh, 100W</div>
+            <div class="specs"><span>8/12GB</span><span>128GB</span><span>50MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('oneplus_11r')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('OnePlus 11R','Snapdragon 8+ Gen 1','6.7\" AMOLED','8/128','50MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 50k (last section in Part 1) ========== -->
+    <section id="b50">
+      <div class="section-title"><h2>Top Phones under ₹50,000</h2><p>Premium picks and compact flagships.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-1.jpg" alt="iPhone SE (2022)"></div>
+          <div class="card-body">
+            <h3>Apple iPhone SE (2022)</h3>
+            <div class="price">₹42,999</div>
+            <div class="spec-list"><strong>SoC:</strong> A15 Bionic<br><strong>Display:</strong> 4.7" Retina HD<br><strong>RAM/Storage:</strong> 4/128GB<br><strong>Camera:</strong> 12MP single<br><strong>Battery:</strong> ~2018mAh</div>
+            <div class="specs"><span>A15</span><span>128GB</span><span>12MP</span><span>2018mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('iphone_se22')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('iPhone SE 2022','A15 Bionic','4.7\" Retina','4/128','12MP','2018mAh')">Details</button></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-s21-fe-1.jpg" alt="Samsung S21 FE"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy S21 FE</h3>
+            <div class="price">₹44,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Exynos 2100 / Snapdragon variant<br><strong>Display:</strong> 6.4" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 12MP main<br><strong>Battery:</strong> 4500mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>12MP</span><span>4500mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('s21fe')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy S21 FE','Exynos/Snapdragon','6.4\" AMOLED','8/128','12MP','4500mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- END PART 1: continue Part 2 below -->
+    <!-- ========== UNDER 60k ========== -->
+    <section id="b60">
+      <div class="section-title"><h2>Top Phones under ₹60,000</h2><p>High-end flagships & gaming phones.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/oneplus/oneplus-12r-1.jpg" alt="OnePlus 12R"></div>
+          <div class="card-body">
+            <h3>OnePlus 12R</h3>
+            <div class="price">₹54,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 8+ Gen 1<br><strong>Display:</strong> 6.78" AMOLED 120Hz<br><strong>RAM/Storage:</strong> 12/256GB<br><strong>Camera:</strong> 50MP main<br><strong>Battery:</strong> 5500mAh</div>
+            <div class="specs"><span>12GB</span><span>256GB</span><span>50MP</span><span>5500mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('oneplus_12r')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('OnePlus 12R','Snapdragon 8+ Gen 1','6.78\" AMOLED','12/256','50MP','5500mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 70k ========== -->
+    <section id="b70">
+      <div class="section-title"><h2>Top Phones under ₹70,000</h2><p>Top cameras, performance & premium build.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-s23-1.jpg" alt="Samsung S23"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy S23</h3>
+            <div class="price">₹69,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 8 Gen 2 / Exynos<br><strong>Display:</strong> 6.1" Dynamic AMOLED 120Hz<br><strong>RAM/Storage:</strong> 8/256GB<br><strong>Camera:</strong> 50MP main with OIS<br><strong>Battery:</strong> 3900mAh</div>
+            <div class="specs"><span>8GB</span><span>256GB</span><span>50MP</span><span>3900mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('s23')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy S23','Snapdragon 8 Gen 2','6.1\" AMOLED','8/256','50MP','3900mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 80k ========== -->
+    <section id="b80">
+      <div class="section-title"><h2>Top Phones under ₹80,000</h2><p>Flagship-class hardware & premium features.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/google/google-pixel-8-1.jpg" alt="Google Pixel 8"></div>
+          <div class="card-body">
+            <h3>Google Pixel 8</h3>
+            <div class="price">₹74,999</div>
+            <div class="spec-list"><strong>SoC:</strong> Google Tensor G3<br><strong>Display:</strong> 6.2" OLED 120Hz<br><strong>RAM/Storage:</strong> 8/128GB<br><strong>Camera:</strong> 50MP main (computational)<br><strong>Battery:</strong> 4500mAh</div>
+            <div class="specs"><span>8GB</span><span>128GB</span><span>50MP</span><span>4500mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('pixel8')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Google Pixel 8','Tensor G3','6.2\" OLED','8/128','50MP','4500mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 90k ========== -->
+    <section id="b90">
+      <div class="section-title"><h2>Top Phones under ₹90,000</h2><p>Flagship beasts & premium cameras.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-1.jpg" alt="iPhone 13"></div>
+          <div class="card-body">
+            <h3>Apple iPhone 13</h3>
+            <div class="price">₹79,999</div>
+            <div class="spec-list"><strong>SoC:</strong> A15 Bionic<br><strong>Display:</strong> 6.1" Super Retina XDR<br><strong>RAM/Storage:</strong> 4/128GB<br><strong>Camera:</strong> 12MP dual cameras<br><strong>Battery:</strong> 3240mAh</div>
+            <div class="specs"><span>A15</span><span>128GB</span><span>12MP</span><span>3240mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('iphone13')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Apple iPhone 13','A15','6.1\" Super Retina','4/128','12MP','3240mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== UNDER 1 LAKH ========== -->
+    <section id="b100">
+      <div class="section-title"><h2>Top Phones under ₹1,00,000</h2><p>Ultra-flagship & foldables.</p></div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="thumb"><img src="https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-s24-ultra-1.jpg" alt="Samsung S24 Ultra"></div>
+          <div class="card-body">
+            <h3>Samsung Galaxy S24 </h3>
+            <div class="price">₹99999</div>
+            <div class="spec-list"><strong>SoC:</strong> Snapdragon 8 Gen 3<br><strong>Display:</strong> 6.8" Dynamic AMOLED 120Hz<br><strong>RAM/Storage:</strong> 12/256GB<br><strong>Camera:</strong> 200MP main<br><strong>Battery:</strong> 5000mAh</div>
+            <div class="specs"><span>12GB</span><span>256GB</span><span>200MP</span><span>5000mAh</span></div>
+            <div class="actions"><button class="btn btn-primary" onclick="openAffiliate('s24ultra')">Buy Now</button><button class="btn btn-outline" onclick="viewDetails('Samsung Galaxy S24 Ultra','Snapdragon 8 Gen 3','6.8\" Dynamic AMOLED','12/256','200MP','5000mAh')">Details</button></div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+
+<script>
+  // Simple search: filters visible cards by phone name and spec text
+  function performSearch(){
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    if(!q){
+      document.querySelectorAll('.card').forEach(c=>c.style.display='flex');
+      return;
+    }
+    document.querySelectorAll('.card').forEach(card=>{
+      const txt = card.innerText.toLowerCase();
+      card.style.display = txt.includes(q) ? 'flex' : 'none';
+    });
+    const first = Array.from(document.querySelectorAll('.card')).find(c=>c.style.display!=='none');
+    if(first) first.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+
+  // Placeholder affiliate open - replace mapping with real affiliate URLs later
+  function openAffiliate(id){
+    const map = {
+      redmi13c: 'https://www.example.com/redmi13c',
+      narzo_n53: 'https://www.example.com/narzo_n53',
+      poco_c55: 'https://www.example.com/poco_c55',
+      iqoo_z7l: 'https://www.example.com/iqoo_z7l',
+      samsung_m04: 'https://www.example.com/samsung_m04',
+      narzo70: 'https://www.example.com/narzo70',
+      samsung_m14: 'https://www.example.com/samsung_m14',
+      poco_x6neo: 'https://www.example.com/poco_x6neo',
+      iqoo_z8x: 'https://www.example.com/iqoo_z8x',
+      vivo_y35: 'https://www.example.com/vivo_y35',
+      oneplus_nord_ce3: 'https://www.example.com/oneplus_nord_ce3',
+      pixel6a: 'https://www.example.com/pixel6a',
+      iqoo_neo7: 'https://www.example.com/iqoo_neo7',
+      samsung_a54: 'https://www.example.com/samsung_a54',
+      oneplus_11r: 'https://www.example.com/oneplus_11r',
+      iphone_se22: 'https://www.example.com/iphone_se22',
+      s21fe: 'https://www.example.com/s21fe',
+      oneplus_12r: 'https://www.example.com/oneplus_12r',
+      s23: 'https://www.example.com/s23',
+      pixel8: 'https://www.example.com/pixel8',
+      iphone13: 'https://www.example.com/iphone13',
+      s24ultra: 'https://www.example.com/s24ultra'
+    };
+    const url = map[id] || 'https://www.example.com';
+    window.open(url,'_blank');
+  }
+
+  // Small details modal-like alert
+  function viewDetails(name, proc, display, ramstor, camera, battery){
+    const txt = `${name}\n\nProcessor: ${proc}\nDisplay: ${display}\nRAM/Storage: ${ramstor}\nCamera: ${camera}\nBattery: ${battery}\n\n(Use affiliate link to buy)`;
+    alert(txt);
+  }
+
+  // Make budget-nav items highlight when their section is near top (optional small UX)
+  window.addEventListener('scroll', ()=>{
+    const sections = ['b10','b20','b30','b40','b50','b60','b70','b80','b90','b100'];
+    let current = null;
+    for(const id of sections){
+      const el = document.getElementById(id);
+      if(!el) continue;
+      const rect = el.getBoundingClientRect();
+      if(rect.top <= 120) current = id;
+    }
+    document.querySelectorAll('.budget-nav a').forEach(a=>{
+      a.style.opacity = (current && a.getAttribute('href')===('#'+current)) ? '1' : '0.7';
+    });
+  });
+</script>
+
+</body>
+</html>
